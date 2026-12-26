@@ -1,24 +1,15 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { useEffect, useRef } from "react";
 import * as THREE from "three";
-import { gsap } from "gsap";
-import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
 import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
-import { signalRenderReady } from "@/lib/renderReadyBridge";
 
-gsap.registerPlugin(ScrollTrigger);
-
-const SECTION_TITLES = ["HORIZON", "COSMOS", "INFINITY"];
-const SECTION_SUBTITLES: [string, string][] = [
-  ["Where vision meets reality,", "we shape the future of tomorrow"],
-  ["Beyond the boundaries of imagination,", "lies the universe of possibilities"],
-  ["In the space between thought and creation,", "we find the essence of true innovation"],
-];
-const TOTAL_SECTIONS = SECTION_TITLES.length - 1;
+// The Cosmos scene: stars, a red nebula and four mountain ridges that the
+// camera flies through as the page scrolls. The words live in
+// app/cosmos/page.tsx as normal HTML, so they never wait for this.
+const TOTAL_SECTIONS = 2;
 
 interface ThreeRefs {
   scene: THREE.Scene | null;
@@ -35,41 +26,9 @@ interface ThreeRefs {
   targetCameraZ?: number;
 }
 
-function isWebGLAvailable(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    const canvas = document.createElement("canvas");
-    return !!(
-      window.WebGLRenderingContext &&
-      (canvas.getContext("webgl") || canvas.getContext("experimental-webgl"))
-    );
-  } catch {
-    return false;
-  }
-}
-
-function splitTitle(text: string) {
-  return text.split("").map((char, i) => (
-    <span key={i} className="title-char inline-block">
-      {char === " " ? " " : char}
-    </span>
-  ));
-}
-
 export const Component = () => {
-  const scrollRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const titleRef = useRef<HTMLHeadingElement>(null);
-  const subtitleRef = useRef<HTMLDivElement>(null);
-  const scrollProgressRef = useRef<HTMLDivElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-
   const smoothCameraPos = useRef({ x: 0, y: 30, z: 100 });
-
-  const [scrollProgress, setScrollProgress] = useState(0);
-  const [currentSection, setCurrentSection] = useState(0);
-  const [isReady, setIsReady] = useState(false);
-  const [webGlSupported, setWebGlSupported] = useState(true);
 
   const threeRefs = useRef<ThreeRefs>({
     scene: null,
@@ -83,21 +42,12 @@ export const Component = () => {
     locations: [],
   });
 
-  useEffect(() => {
-    const supported = isWebGLAvailable();
-    setWebGlSupported(supported);
-    // No WebGL means initThree() below never runs and never signals — do it
-    // here instead so BootSequence's boot screen doesn't wait forever for a
-    // scene that isn't coming. Deferred a tick: this effect can run before
-    // BootSequence's own effect (which attaches the listener) has committed,
-    // depending on subtree order — dispatching synchronously here risks the
-    // event firing before anyone is listening for it.
-    if (!supported) setTimeout(signalRenderReady, 0);
-  }, []);
-
   // Initialize Three.js
   useEffect(() => {
-    if (!webGlSupported || !canvasRef.current) return;
+    if (!canvasRef.current) return;
+
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const small = window.innerWidth < 768;
 
     const initThree = () => {
       const { current: refs } = threeRefs;
@@ -116,11 +66,11 @@ export const Component = () => {
 
       refs.renderer = new THREE.WebGLRenderer({
         canvas: canvasRef.current!,
-        antialias: true,
+        antialias: false, // the bloom pass renders off screen, so this had no effect
         alpha: true,
       });
       refs.renderer.setSize(window.innerWidth, window.innerHeight);
-      refs.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      refs.renderer.setPixelRatio(Math.min(window.devicePixelRatio, small ? 1.25 : 1.5));
       refs.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       refs.renderer.toneMappingExposure = 0.5;
 
@@ -143,18 +93,11 @@ export const Component = () => {
       getLocations();
 
       animate();
-      setIsReady(true);
-      // BootSequence (in the root layout) waits on this same event; it never
-      // mounts the lab scene that normally dispatches it on this route (see
-      // src/lib/sceneRoutes.ts), so this scene has to signal for itself.
-      // Deferred a tick for the same reason as the WebGL-unsupported branch
-      // below — see that comment.
-      setTimeout(signalRenderReady, 0);
     };
 
     const createStarField = () => {
       const { current: refs } = threeRefs;
-      const starCount = 5000;
+      const starCount = small ? 1800 : 5000;
 
       for (let i = 0; i < 3; i++) {
         const geometry = new THREE.BufferGeometry();
@@ -242,13 +185,13 @@ export const Component = () => {
     const createNebula = () => {
       const { current: refs } = threeRefs;
 
-      const geometry = new THREE.PlaneGeometry(8000, 4000, 100, 100);
+      const geometry = new THREE.PlaneGeometry(8000, 4000, 60, 60);
       const material = new THREE.ShaderMaterial({
         uniforms: {
           time: { value: 0 },
           color1: { value: new THREE.Color(0x330000) },
           color2: { value: new THREE.Color(0xff0033) },
-          opacity: { value: 0.3 },
+          opacity: { value: 0.22 },
         },
         vertexShader: `
           varying vec2 vUv;
@@ -368,7 +311,7 @@ export const Component = () => {
             float pulse = sin(time * 2.0) * 0.1 + 0.9;
             atmosphere *= pulse;
 
-            gl_FragColor = vec4(atmosphere, intensity * 0.25);
+            gl_FragColor = vec4(atmosphere, intensity * 0.09);
           }
         `,
         side: THREE.BackSide,
@@ -388,8 +331,10 @@ export const Component = () => {
     const animate = () => {
       const { current: refs } = threeRefs;
       refs.animationId = requestAnimationFrame(animate);
+      if (document.hidden) return;
 
-      const time = Date.now() * 0.001;
+      // Reduced motion: time stands still, only scrolling moves the camera.
+      const time = still ? 0 : (Date.now() * 0.001) % 10000;
 
       refs.stars.forEach((starField) => {
         const material = starField.material as THREE.ShaderMaterial;
@@ -406,7 +351,7 @@ export const Component = () => {
       }
 
       if (refs.camera && refs.targetCameraX !== undefined) {
-        const smoothingFactor = 0.05;
+        const smoothingFactor = still ? 1 : 0.05;
 
         smoothCameraPos.current.x +=
           (refs.targetCameraX - smoothCameraPos.current.x) * smoothingFactor;
@@ -437,16 +382,8 @@ export const Component = () => {
     try {
       initThree();
     } catch (error) {
-      // isWebGLAvailable() can false-positive in sandboxed/headless
-      // environments (getContext('webgl') returns a stub context even
-      // though the real renderer can't be constructed) — WebGLRenderer's
-      // constructor throws synchronously in that case, same failure mode
-      // Scene.tsx guards against with a React error boundary. This is the
-      // effect-scope equivalent: catch it, fall back to the same message,
-      // and still signal so the boot screen doesn't wait forever.
-      console.warn("horizon-hero-section: WebGL init failed", error);
-      setWebGlSupported(false);
-      setTimeout(signalRenderReady, 0);
+      // No WebGL: the page keeps its text over a plain dark background.
+      console.warn("Cosmos scene unavailable:", error);
       return;
     }
 
@@ -486,70 +423,20 @@ export const Component = () => {
         (refs.nebula.material as THREE.Material).dispose();
       }
 
-      if (refs.renderer) {
-        refs.renderer.dispose();
-      }
+      refs.composer?.dispose();
+      refs.renderer?.dispose();
+      Object.assign(refs, { stars: [], mountains: [], nebula: null, renderer: null, composer: null });
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [webGlSupported]);
+  }, []);
 
-  // GSAP entrance animations — run once Three.js is ready
+  // The camera follows the page scroll.
   useEffect(() => {
-    if (!isReady) return;
-
-    gsap.set(
-      [menuRef.current, titleRef.current, subtitleRef.current, scrollProgressRef.current],
-      { visibility: "visible" }
-    );
-
-    const tl = gsap.timeline();
-
-    if (menuRef.current) {
-      tl.from(menuRef.current, { x: -100, opacity: 0, duration: 1, ease: "power3.out" });
-    }
-
-    if (titleRef.current) {
-      const titleChars = titleRef.current.querySelectorAll(".title-char");
-      tl.from(
-        titleChars,
-        { y: 200, opacity: 0, duration: 1.5, stagger: 0.05, ease: "power4.out" },
-        "-=0.5"
-      );
-    }
-
-    if (subtitleRef.current) {
-      const subtitleLines = subtitleRef.current.querySelectorAll(".subtitle-line");
-      tl.from(
-        subtitleLines,
-        { y: 50, opacity: 0, duration: 1, stagger: 0.2, ease: "power3.out" },
-        "-=0.8"
-      );
-    }
-
-    if (scrollProgressRef.current) {
-      tl.from(scrollProgressRef.current, { opacity: 0, y: 50, duration: 1, ease: "power2.out" }, "-=0.5");
-    }
-
-    return () => {
-      tl.kill();
-    };
-  }, [isReady]);
-
-  // Scroll handling — tracks this route's own scroll container, not the
-  // window: html/body are locked with overflow:hidden across this app (see
-  // globals.css), so every route scrolls through a div it owns.
-  useEffect(() => {
-    const container = scrollRef.current;
-    if (!container) return;
-
     const handleScroll = () => {
-      const scrollY = container.scrollTop;
-      const maxScroll = container.scrollHeight - container.clientHeight;
+      const scrollY = window.scrollY;
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
       const progress = maxScroll > 0 ? Math.min(scrollY / maxScroll, 1) : 0;
 
-      setScrollProgress(progress);
       const newSection = Math.min(Math.floor(progress * TOTAL_SECTIONS), TOTAL_SECTIONS);
-      setCurrentSection(newSection);
 
       const { current: refs } = threeRefs;
 
@@ -588,100 +475,11 @@ export const Component = () => {
       }
     };
 
-    container.addEventListener("scroll", handleScroll);
+    window.addEventListener("scroll", handleScroll, { passive: true });
     handleScroll();
 
-    return () => container.removeEventListener("scroll", handleScroll);
+    return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  if (!webGlSupported) {
-    return (
-      <div className="flex h-full w-full items-center justify-center bg-black p-8 text-center font-mono text-sm text-zinc-400">
-        WebGL is not supported or context creation is disabled in this environment.
-      </div>
-    );
-  }
-
-  const title = SECTION_TITLES[currentSection] ?? SECTION_TITLES[0];
-  const [subtitleLine1, subtitleLine2] = SECTION_SUBTITLES[currentSection] ?? SECTION_SUBTITLES[0];
-
-  return (
-    <div
-      ref={scrollRef}
-      className="pointer-events-auto relative h-full w-full overflow-y-auto overflow-x-hidden bg-black"
-    >
-      <canvas ref={canvasRef} className="fixed inset-0 z-0 pointer-events-none" />
-
-      {/* Back to lab — sits below the shared GlobalHUD top bar (Menu button,
-          encryption badge), which also lives at top-6/right-6 on every
-          route and would otherwise overlap this link illegibly. */}
-      <Link
-        href="/"
-        className="fixed right-6 top-20 z-20 font-mono text-xs tracking-widest text-zinc-500 uppercase transition-colors hover:text-red-500"
-      >
-        [ &lt;&lt; BACK_TO_LAB ]
-      </Link>
-
-      {/* Side menu */}
-      <div
-        ref={menuRef}
-        className="fixed left-6 top-1/2 z-20 flex -translate-y-1/2 flex-col items-center gap-6"
-        style={{ visibility: "hidden" }}
-      >
-        <div className="flex h-8 w-8 flex-col items-center justify-center gap-1.5">
-          <span className="h-px w-5 bg-red-500" />
-          <span className="h-px w-5 bg-red-500" />
-          <span className="h-px w-5 bg-red-500" />
-        </div>
-        <div className="font-mono text-[10px] tracking-[0.4em] text-red-500 uppercase [writing-mode:vertical-lr]">
-          COSMOS
-        </div>
-      </div>
-
-      {/* Pinned hero content — text swaps as you scroll through sections */}
-      <div className="pointer-events-none fixed inset-0 z-10 flex flex-col items-center justify-center px-6 text-center">
-        <p className="mb-4 font-mono text-[10px] tracking-[0.35em] text-red-500 uppercase">
-          [ DEEP_SPACE_TELEMETRY ]
-        </p>
-        <h1
-          ref={titleRef}
-          className="text-6xl font-black uppercase tracking-tighter text-white md:text-8xl"
-          style={{ visibility: "hidden" }}
-        >
-          {splitTitle(title)}
-        </h1>
-        <div ref={subtitleRef} className="mt-6" style={{ visibility: "hidden" }}>
-          <p className="subtitle-line text-sm text-zinc-400 md:text-lg">{subtitleLine1}</p>
-          <p className="subtitle-line text-sm text-zinc-400 md:text-lg">{subtitleLine2}</p>
-        </div>
-      </div>
-
-      {/* Scroll progress indicator */}
-      <div
-        ref={scrollProgressRef}
-        className="pointer-events-none fixed bottom-6 right-6 z-20 flex flex-col items-end gap-2 font-mono text-[10px] tracking-widest text-zinc-500 uppercase"
-        style={{ visibility: "hidden" }}
-      >
-        <div>SCROLL</div>
-        <div className="h-[2px] w-24 bg-zinc-800">
-          <div
-            className="h-full bg-red-500 shadow-[0_0_8px_1px_var(--accent-red-glow)]"
-            style={{ width: `${scrollProgress * 100}%` }}
-          />
-        </div>
-        <div>
-          {String(currentSection).padStart(2, "0")} / {String(TOTAL_SECTIONS).padStart(2, "0")}
-        </div>
-      </div>
-
-      {/* Scroll spacers — provide the scroll distance the camera travels
-          through; no visible content of their own (the pinned hero content
-          above already displays the current section's title/subtitle). */}
-      <div className="relative z-10">
-        {SECTION_TITLES.slice(1).map((sectionTitle) => (
-          <section key={sectionTitle} className="h-screen w-full" aria-hidden />
-        ))}
-      </div>
-    </div>
-  );
+  return <canvas ref={canvasRef} className="cosmos-canvas" aria-hidden="true" />;
 };

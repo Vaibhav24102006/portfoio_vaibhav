@@ -29,9 +29,11 @@ export type ProjectRecord = {
   stack?: string;
   /** Real organizational context (e.g. an internship host), preserved from the verified record even though this pass doesn't render it on-card. */
   context?: string;
-  status: "PUBLIC REPOSITORY" | "IN DEVELOPMENT — NO PUBLIC REPOSITORY" | "NO PUBLIC REPOSITORY";
-  /** Real screenshot only. Absent renders a clean, minimal "coming soon" panel, not a dense fallback. */
+  status: "PROTOTYPE" | "IN DEVELOPMENT" | "HACKATHON PROJECT" | "WEB PROJECT" | "NO PUBLIC REPOSITORY";
+  /** Real screenshot only. Absent renders a clean, minimal panel showing `imageNote`. */
   imageSrc?: string;
+  /** Why there is no screenshot. Defaults to "Screenshot coming soon". */
+  imageNote?: string;
   link?: string;
   demo?: string;
 };
@@ -271,21 +273,21 @@ export function ProjectFanCard({ item, active }: { item: ProjectRecord; active: 
           alt={`${item.title} — project screenshot`}
           fill
           sizes="(max-width: 768px) 92vw, 600px"
-          className="object-cover"
-          priority={active}
+          className="object-cover object-top"
+          loading={active ? "eager" : "lazy"}
+          draggable={false}
         />
       ) : (
         <div className="absolute inset-0 flex items-center justify-center border border-dashed border-zinc-800">
-          <span className="font-mono text-[10px] tracking-[0.3em] text-zinc-700 uppercase">
-            Screenshot coming soon
+          <span className="font-mono text-[10px] tracking-[0.3em] text-zinc-400 uppercase">
+            {item.imageNote ?? "Screenshot coming soon"}
           </span>
         </div>
       )}
 
-      {/* Shallow, corner-only gradient — the reference keeps the image
-          legible almost everywhere; this only darkens enough for the title
-          to read, not a wash over the whole card. */}
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[45%] bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
+      {/* Bottom-only gradient. Strong enough for white text to stay readable
+          over the real screenshots, most of which have white backgrounds. */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[50%] bg-gradient-to-t from-black/95 via-black/75 to-transparent" />
 
       <div className="absolute bottom-0 left-0 p-4 md:p-5">
         <h3 className="text-base leading-tight font-semibold text-white md:text-lg">

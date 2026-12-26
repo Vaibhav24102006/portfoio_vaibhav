@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import { Edges, MeshReflectorMaterial } from "@react-three/drei";
 import * as THREE from "three";
+import { useQuality } from "./quality";
 
 const CHARCOAL = "#16161c";
 const CHARCOAL_DARK = "#0d0d11";
@@ -239,6 +240,7 @@ function PlatformBase() {
   // Quarter-point grid lines dividing the platform into a 4x4 panel layout.
   const seamOffsets = [-PLATFORM_SIZE / 4, 0, PLATFORM_SIZE / 4];
   const floorMap = useMemo(() => getFloorTexture(), []);
+  const high = useQuality() === "high";
   return (
     <group position={[0, 0, PLATFORM_Z_OFFSET]}>
       <mesh position={[0, -0.25, 0]}>
@@ -257,8 +259,11 @@ function PlatformBase() {
             non-reflective geometry) are what actually carries the "engraved
             plating" read — they aren't subject to that suppression since
             they're a separate material entirely. */}
-        <MeshReflectorMaterial
-          blur={[300, 100]}
+        {/* The reflection draws the whole room a second time, so phones get a
+            plain dark floor. */}
+        {!high && <meshStandardMaterial color="#0b0c0f" metalness={0.4} roughness={0.5} />}
+        {high && <MeshReflectorMaterial
+          blur={[150, 50]}
           color="#020202"
           roughnessMap={floorMap}
           depthScale={1.2}
@@ -268,9 +273,9 @@ function PlatformBase() {
           mirror={1}
           mixBlur={1}
           mixStrength={50}
-          resolution={1024}
+          resolution={512}
           roughness={0.15}
-        />
+        />}
       </mesh>
 
       {/* Panel seams — real geometry, not baked texture, specifically

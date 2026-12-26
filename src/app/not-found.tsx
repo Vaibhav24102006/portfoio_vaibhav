@@ -1,12 +1,21 @@
-import NotFoundPage from "@/components/ui/page-not-found";
+import Link from "next/link";
 
-// RouteTransition's <main> sets pointer-events: none (globals.css) and relies
-// on each route's root to opt back in — see about/page.tsx for the same
-// pattern — otherwise the buttons here would render but never receive clicks.
 export default function NotFound() {
   return (
-    <div className="pointer-events-auto h-full w-full">
-      <NotFoundPage />
-    </div>
+    <section className="band page-head missing">
+      <p className="wire">
+        <span>GET</span> <strong data-bad>404 Not Found</strong>
+      </p>
+      <h1 className="display">There&apos;s nothing at this address</h1>
+      <p className="lede">The page may have moved, or the link may be wrong.</p>
+      <div className="actions">
+        <Link href="/" className="btn btn-main">
+          Go home
+        </Link>
+        <Link href="/projects" className="btn">
+          See my work
+        </Link>
+      </div>
+    </section>
   );
 }

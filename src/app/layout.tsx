@@ -1,51 +1,37 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { Archivo } from "next/font/google";
+import Header from "@/components/site/Header";
+import { Footer } from "@/components/site/parts";
 import "./globals.css";
-import LabViewWrapper from "@/components/LabViewWrapper";
-import BootSequence from "@/components/BootSequence";
-import RouteTransition from "@/components/RouteTransition";
-import RouterBridge from "@/components/RouterBridge";
 
-const TITLE = "Vaibhav Jain — Cybersecurity Researcher & Developer";
+const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo", display: "swap" });
+
+const TITLE = "Vaibhav Jain, application security";
 const DESCRIPTION =
-  "Vaibhav Jain — cybersecurity researcher with 10+ responsibly disclosed bug bounty findings and three government cybercrime internships. An interactive isometric 3D portfolio built with React Three Fiber.";
+  "Vaibhav Jain is a cybersecurity undergraduate who tests web applications for access-control flaws and builds security tools in Python.";
 
-// No metadataBase/canonical/og:url set — this project has no confirmed
-// deployment URL yet (unlike its live GitHub Pages sibling project). Add one
-// once a real production domain exists rather than inventing a placeholder.
+// No metadataBase or canonical URL yet: add them once the final domain is set.
 export const metadata: Metadata = {
-  title: TITLE,
+  title: { default: TITLE, template: "%s | Vaibhav Jain" },
   description: DESCRIPTION,
-  openGraph: {
-    type: "website",
-    title: TITLE,
-    description: DESCRIPTION,
-  },
-  twitter: {
-    card: "summary",
-    title: TITLE,
-    description: DESCRIPTION,
-  },
+  openGraph: { type: "website", title: TITLE, description: DESCRIPTION },
+  twitter: { card: "summary", title: TITLE, description: DESCRIPTION },
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export const viewport: Viewport = { themeColor: "#111315" };
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" data-scroll-behavior="smooth" className={archivo.variable}>
       <body>
-        {/* Persistent across every route — layout.tsx is not remounted on
-            navigation within the same segment, so the WebGL context, camera
-            state, and loaded GLTFs survive route changes. */}
-        <LabViewWrapper />
-        {/* Owns the router reference from outside the Canvas/dynamic-import
-            tree — see navigationBridge.ts. */}
-        <RouterBridge />
-        <RouteTransition>{children}</RouteTransition>
-        {/* Highest layer — opaque, masks GLB load/shader-compile pop-in
-            until every asset queued via useGLTF.preload() has resolved. */}
-        <BootSequence />
+        <a href="#main" className="skip">
+          Skip to content
+        </a>
+        <Header />
+        <main id="main" tabIndex={-1}>
+          {children}
+        </main>
+        <Footer />
       </body>
     </html>
   );

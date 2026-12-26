@@ -38,6 +38,7 @@ export default function IsometricCamera({
 }) {
   const cameraRef = useRef<THREE.OrthographicCamera>(null);
   const lookTarget = useRef(new THREE.Vector3());
+  const started = useRef(false);
 
   useEffect(() => {
     const camera = cameraRef.current;
@@ -57,30 +58,21 @@ export default function IsometricCamera({
     // how large a tab-backgrounding delta gets, lerpFactor can't exceed 1,
     // so position/zoom lerp toward the target in a single step at worst and
     // can never overshoot.
-    const lerpFactor = Math.min(1, delta * LERP_SPEED);
+    // The first frame snaps to the target, so the scene lines up with the
+    // poster image it fades in over.
+    const lerpFactor = started.current ? Math.min(1, delta * LERP_SPEED) : 1;
+    started.current = true;
 
     let targetX: number;
     let targetY: number;
     let targetZ: number;
     let targetZoom: number;
 
-    // Determine responsive zoom target based on viewport dimensions:
-    // Desktop (width >= 768px): BASE_ZOOM = 70, FOCUS_ZOOM = 100 (Unchanged)
-    // Mobile Portrait (< 768px & height > width): BASE_ZOOM = 56, FOCUS_ZOOM = 85 (Comfortable breathing room)
-    // Mobile Landscape (height < 500px): BASE_ZOOM = 52, FOCUS_ZOOM = 75 (Prevents vertical clipping)
-    const isMobilePortrait = state.size.width < 768 && state.size.height > state.size.width;
-    const isMobileLandscape = state.size.height < 500;
-
-    let baseZoomTarget = BASE_ZOOM;
-    let focusZoomTarget = FOCUS_ZOOM;
-
-    if (isMobilePortrait) {
-      baseZoomTarget = 56;
-      focusZoomTarget = 85;
-    } else if (isMobileLandscape) {
-      baseZoomTarget = 52;
-      focusZoomTarget = 75;
-    }
+    // Fit the room to the stage: 11 x 13 world units matches the original
+    // framing (zoom 70 at 1366x768) at any size.
+    const { width, height } = state.size;
+    const baseZoomTarget = Math.min(height / 11, width / (width < 768 ? 9 : 13));
+    const focusZoomTarget = baseZoomTarget * (FOCUS_ZOOM / BASE_ZOOM);
 
     if (focus) {
       // Fly toward the clicked pillar. Orthographic projection doesn't

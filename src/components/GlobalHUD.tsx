@@ -66,6 +66,14 @@ export default function GlobalHUD({ onSelectPOI }: GlobalHUDProps) {
             <div className="hidden font-mono text-[10px] tracking-widest text-zinc-500 uppercase lg:block">
               ENCRYPTION: AES-256 [SECURED]
             </div>
+            <a
+              href="/resume.pdf"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex min-h-[44px] items-center rounded-full border border-zinc-600/60 bg-zinc-950/85 px-5 py-2 font-mono text-xs font-bold tracking-widest text-zinc-100 backdrop-blur-md transition-all hover:border-red-500 hover:text-red-400 touch-manipulation"
+            >
+              Resume
+            </a>
             <button
               ref={menuButtonRef}
               type="button"
@@ -95,7 +103,7 @@ export default function GlobalHUD({ onSelectPOI }: GlobalHUDProps) {
             {isLabHome && isInfoExpanded && (
               <div className="rounded-lg border border-red-500/20 bg-zinc-950/90 p-3.5 backdrop-blur-md shadow-[0_8px_32px_rgba(0,0,0,0.6)]">
                 <p className="font-mono text-[11px] leading-relaxed text-zinc-300">
-                  <span className="font-bold text-red-400">Vaibhav Jain</span> — creative developer & systems architect. This 3D interactive lab showcases systems, security tools & projects.
+                  <span className="font-bold text-red-400">Vaibhav Jain</span> — application security and web penetration testing. Click the models to explore projects, skills and contact details.
                 </p>
                 <div className="mt-2 flex items-center gap-2 font-mono text-[9px] text-zinc-500">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />

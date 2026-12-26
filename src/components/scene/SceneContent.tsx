@@ -11,6 +11,7 @@ import Drone from "./models/Drone";
 import Pillars from "./models/Pillars";
 import Portal from "./models/Portal";
 import type { FocusTarget } from "./models/types";
+import { useQuality } from "./quality";
 
 const MODEL_SCALE = 4;
 
@@ -96,6 +97,7 @@ export default function SceneContent({
   onClose: () => void;
   renderFadeRef: React.RefObject<number>;
 }) {
+  const high = useQuality() === "high";
   return (
     <>
       {/* Exponential-squared falloff reads more natural than linear fog at
@@ -113,12 +115,15 @@ export default function SceneContent({
           detail to flat near-black silhouettes (fails the "subtly readable"
           bar), so 0.20 is the lowest value that keeps chiaroscuro without
           losing legibility. */}
-      <ambientLight intensity={0.2} />
+      {/* Raised again (0.2 to 0.7, key light 0.45 to 1.4) when the lab moved
+          into a framed section: next to normal page content, the darker
+          setting hid the models. */}
+      <ambientLight intensity={0.7} />
       <directionalLight
         position={[10, 15, 10]}
-        intensity={0.45}
+        intensity={1.4}
         castShadow
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[1024, 1024]}
       />
       <DramaticSpotlight renderFadeRef={renderFadeRef} />
 
@@ -135,6 +140,7 @@ export default function SceneContent({
         scale={10}
         opacity={0.8}
         blur={2}
+        resolution={256}
         far={8}
         frames={1}
         color="#000000"
@@ -142,7 +148,7 @@ export default function SceneContent({
 
       {/* Ambient dust */}
       <Sparkles
-        count={120}
+        count={high ? 60 : 20}
         scale={[20, 5, 20]}
         position={[0, 2, 0]}
         size={1.5}
@@ -175,17 +181,9 @@ export default function SceneContent({
       {/* Drone — surveillance set-piece. Pulled in with the same ~65%
           compaction as Reactor/Portal, and raised slightly (1.2 -> 1.4) so
           it reads as hovering surveillance near the Guardian/Reactor
-          cluster rather than parked off to the side. Now shares the same
-          onFocus/onClose toggle + modal pattern as every other POI (see
-          Drone.tsx) instead of a bare always-focus callback with no modal
-          and no way back to idle. */}
-      <Drone
-        position={[3.3, 1.4, -2]}
-        scale={MODEL_SCALE}
-        isActive={focus?.key === "drone"}
-        onFocus={onFocus}
-        onClose={onClose}
-      />
+          cluster rather than parked off to the side. Scenery only: it has
+          nothing to open, so it isn't clickable. */}
+      <Drone position={[3.3, 1.4, -2]} scale={MODEL_SCALE} />
 
       {/* Pillars — grouped project display terminals */}
       <Pillars focus={focus} onFocus={onFocus} onClose={onClose} />

@@ -1,128 +1,133 @@
 "use client";
 
 import { Component, ReactNode, Suspense, useCallback, useEffect, useRef, useState } from "react";
-import { Canvas } from "@react-three/fiber";
+import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import IsometricCamera from "./IsometricCamera";
 import SceneContent from "./SceneContent";
 import Effects from "./Effects";
 import RenderGate from "./RenderGate";
+import { QualityContext, type Quality } from "./quality";
 import type { FocusTarget } from "./models/types";
 
-interface ErrorBoundaryProps {
-  children: ReactNode;
-  fallback?: ReactNode;
-}
+class WebGLErrorBoundary extends Component<{ children: ReactNode; onError: () => void }, { failed: boolean }> {
+  state = { failed: false };
 
-interface ErrorBoundaryState {
-  hasError: boolean;
-  error?: Error;
-}
-
-class WebGLErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
-  constructor(props: ErrorBoundaryProps) {
-    super(props);
-    this.state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
   }
 
-  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
-    return { hasError: true, error };
-  }
-
-  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-    console.warn("WebGL Context/Scene Error caught:", error, errorInfo);
+  componentDidCatch(error: Error) {
+    console.warn("3D lab failed:", error);
+    this.props.onError();
   }
 
   render() {
-    if (this.state.hasError) {
-      return (
-        this.props.fallback || (
-          <div className="flex items-center justify-center h-full w-full bg-slate-900 text-slate-400 text-sm p-4 text-center">
-            WebGL context could not be created in this environment.
-          </div>
-        )
-      );
-    }
-    return this.props.children;
+    return this.state.failed ? null : this.props.children;
   }
 }
 
-function isWebGLAvailable(): boolean {
-  if (typeof window === "undefined") return false;
-  try {
-    const canvas = document.createElement("canvas");
-    return !!(
-      window.WebGLRenderingContext &&
-      (canvas.getContext("webgl") || canvas.getContext("experimental-webgl"))
-    );
-  } catch {
-    return false;
-  }
+const WINDOW_S = 2;
+
+// Measures real frame rate. First a drop in resolution, then, if the device
+// still can't keep up, back to the still image.
+function FrameWatch({ active, onSlow, onStop }: { active: boolean; onSlow: () => void; onStop: () => void }) {
+  const time = useRef(0);
+  const frames = useRef(0);
+  const bad = useRef(0);
+  const skip = useRef(true);
+
+  useEffect(() => {
+    skip.current = true;
+    time.current = 0;
+    frames.current = 0;
+  }, [active]);
+
+  useFrame((_, delta) => {
+    // The first frame after a pause carries the whole pause as its delta.
+    if (skip.current) {
+      skip.current = false;
+      return;
+    }
+    time.current += Math.min(delta, 0.5);
+    frames.current += 1;
+    if (time.current < WINDOW_S) return;
+    const fps = frames.current / time.current;
+    time.current = 0;
+    frames.current = 0;
+    if (fps < 48) onSlow();
+    bad.current = fps < 18 ? bad.current + 1 : 0;
+    if (bad.current >= 3) onStop();
+  });
+  return null;
+}
+
+function ContextLossWatch({ onLost }: { onLost: () => void }) {
+  const canvas = useThree((s) => s.gl.domElement);
+  useEffect(() => {
+    canvas.addEventListener("webglcontextlost", onLost);
+    return () => canvas.removeEventListener("webglcontextlost", onLost);
+  }, [canvas, onLost]);
+  return null;
 }
 
 export default function Scene({
-  focusProp,
-  setFocusProp,
+  quality,
+  active,
+  focus,
+  setFocus,
+  onReady,
+  onStop,
 }: {
-  focusProp?: FocusTarget | null;
-  setFocusProp?: (focus: FocusTarget | null) => void;
+  quality: Quality;
+  /** False while the lab is off screen: no frames are drawn at all. */
+  active: boolean;
+  focus: FocusTarget | null;
+  setFocus: (focus: FocusTarget | null) => void;
+  onReady: () => void;
+  onStop: (reason: "slow" | "error") => void;
 }) {
-  const [webGlSupported, setWebGlSupported] = useState<boolean>(true);
-
-  useEffect(() => {
-    setWebGlSupported(isWebGLAvailable());
-  }, []);
-
-  const [internalFocus, setInternalFocus] = useState<FocusTarget | null>(null);
-  const activeFocus = focusProp !== undefined ? focusProp : internalFocus;
-
-  const handleFocus = useCallback(
-    (target: FocusTarget) => {
-      if (setFocusProp) {
-        setFocusProp(target);
-      } else {
-        setInternalFocus(target);
-      }
-    },
-    [setFocusProp]
-  );
-
-  const handleClose = useCallback(() => {
-    if (setFocusProp) {
-      setFocusProp(null);
-    } else {
-      setInternalFocus(null);
-    }
-  }, [setFocusProp]);
-
+  const high = quality === "high";
+  const [maxDpr, setMaxDpr] = useState(high ? 1.5 : 1.25);
+  const [compiled, setCompiled] = useState(false);
+  const [settled, setSettled] = useState(false);
   const transitionRef = useRef(0);
   const renderFadeRef = useRef(0);
 
-  if (!webGlSupported) {
-    return (
-      <div className="scene-canvas flex items-center justify-center bg-slate-900 text-slate-400 text-sm p-4 text-center">
-        WebGL is not supported or context creation is disabled in this environment.
-      </div>
-    );
-  }
+  const handleClose = useCallback(() => setFocus(null), [setFocus]);
+  const handleSlow = useCallback(() => setMaxDpr(1), []);
+  const handleSlowStop = useCallback(() => onStop("slow"), [onStop]);
+  const handleError = useCallback(() => onStop("error"), [onStop]);
+  const handleCompiled = useCallback(() => setCompiled(true), []);
+  const handleReady = useCallback(() => {
+    setSettled(true);
+    onReady();
+  }, [onReady]);
 
   return (
-    <div className="scene-canvas">
-      <WebGLErrorBoundary>
-        <Canvas shadows dpr={[1, 2]}>
-          <IsometricCamera focus={activeFocus} transitionRef={transitionRef} />
-          <Suspense fallback={null}>
-            <SceneContent
-              focus={activeFocus}
-              onFocus={handleFocus}
-              onClose={handleClose}
-              renderFadeRef={renderFadeRef}
-            />
-            <RenderGate renderFadeRef={renderFadeRef} />
-          </Suspense>
-          <Effects transitionRef={transitionRef} renderFadeRef={renderFadeRef} />
+    <div className="scene-canvas" aria-hidden="true">
+      <WebGLErrorBoundary onError={handleError}>
+        <Canvas
+          // "percentage" is PCF. The default (PCFSoft) is swapped for it on the first
+          // draw, which would throw away every shader compiled beforehand.
+          shadows={high ? "percentage" : false}
+          // Without the effects pass, "flat" keeps the same untouched colours.
+          flat={!high}
+          dpr={[1, maxDpr]}
+          frameloop={active && compiled ? "always" : "never"}
+          gl={{ antialias: !high, powerPreference: "high-performance" }}
+        >
+          <QualityContext.Provider value={quality}>
+            <IsometricCamera focus={focus} transitionRef={transitionRef} />
+            <ContextLossWatch onLost={handleError} />
+            <Suspense fallback={null}>
+              <SceneContent focus={focus} onFocus={setFocus} onClose={handleClose} renderFadeRef={renderFadeRef} />
+              <RenderGate renderFadeRef={renderFadeRef} onCompiled={handleCompiled} onReady={handleReady} />
+            </Suspense>
+            {settled && <FrameWatch active={active} onSlow={handleSlow} onStop={handleSlowStop} />}
+            {high && <Effects renderFadeRef={renderFadeRef} />}
+          </QualityContext.Provider>
         </Canvas>
       </WebGLErrorBoundary>
     </div>
   );
 }
-

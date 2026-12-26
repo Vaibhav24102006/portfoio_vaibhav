@@ -121,6 +121,15 @@ export default function NavMenu({ isOpen, onClose, onSelectPOI }: NavMenuProps) 
                       <span>04. COSMOS</span>
                       <span className="text-xs text-zinc-600 group-hover:text-red-500">→</span>
                     </button>
+                    <a
+                      href="/resume.pdf"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group flex min-h-[44px] items-center justify-between text-left font-mono text-lg sm:text-xl font-bold tracking-wider text-zinc-200 transition-colors hover:text-red-400 touch-manipulation"
+                    >
+                      <span>05. RESUME (PDF)</span>
+                      <span className="text-xs text-zinc-600 group-hover:text-red-500">↗</span>
+                    </a>
                   </div>
                 </div>
 
